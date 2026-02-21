@@ -303,12 +303,20 @@ def _ensure_schema(
     
     # Assembly for Council Mode
     if not data.get("summary"):
-        v = data.get("visionary")
-        s = data.get("skeptic")
-        a = data.get("analyst")
-        ver = data.get("verdict")
-        if v and s and a and ver:
-            data["summary"] = f"### 👁️ The Visionary's Take\n{v}\n\n### 🕵️‍♂️ The Skeptic's Take\n{s}\n\n### 📊 The Analyst's Take\n{a}\n\n### ⚖️ The Final Verdict\n{ver}"
+        # LLMs occasionally capitalize keys. Case-insensitive fetch:
+        v = data.get("visionary") or data.get("Visionary", "")
+        s = data.get("skeptic") or data.get("Skeptic", "")
+        a = data.get("analyst") or data.get("Analyst", "")
+        ver = data.get("verdict") or data.get("Verdict", "")
+        
+        parts = []
+        if v: parts.append(f"### 👁️ The Visionary's Take\n{v}")
+        if s: parts.append(f"### 🕵️‍♂️ The Skeptic's Take\n{s}")
+        if a: parts.append(f"### 📊 The Analyst's Take\n{a}")
+        if ver: parts.append(f"### ⚖️ The Final Verdict\n{ver}")
+        
+        if parts:
+            data["summary"] = "\n\n".join(parts)
 
     # normalize types
     if not isinstance(data["sources"], list):
@@ -324,13 +332,22 @@ def _ensure_schema(
 
     # summary fallback
     if not data["summary"]:
-        s = _build_summary_from_snippets(fallback_snippets)
-        if s:
-            data["summary"] = s
+        fallback = _build_summary_from_snippets(fallback_snippets)
+        if fallback:
+            data["summary"] = fallback
         else:
-            # last fallback: raw model text, but avoid dumping JSON
-            if raw_text and not raw_text.strip().startswith("{"):
-                data["summary"] = raw_text.strip()[:1500]
+            # Absolute last fallback: output raw text, even if JSON
+            if raw_text:
+                if raw_text.strip().startswith("{"):
+                    # Avoid dumping raw JSON array if possible, try to extract keys
+                    try:
+                        parsed_raw = json.loads(raw_text)
+                        values = [str(v) for k, v in parsed_raw.items() if k not in ["topic", "style", "sources", "why_these_sources", "tools_used"]]
+                        data["summary"] = "\n\n".join(values)
+                    except:
+                        data["summary"] = raw_text.strip()[:2000]
+                else:
+                    data["summary"] = raw_text.strip()[:2000]
 
     # de-dupe sources
     seen = set()

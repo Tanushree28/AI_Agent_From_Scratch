@@ -103,11 +103,9 @@ st.markdown("""
         border-radius: 8px !important;
     }
     
-    /* Custom Classes */
-    .highlight-card {
-        padding: 1.5rem;
+    /* Custom Container Styling */
+    div[data-testid="stVerticalBlockBorderWrapper"] {
         border-radius: 12px;
-        border: 1px solid #30363d;
         background: #161b22;
         margin-bottom: 1rem;
     }
@@ -120,7 +118,7 @@ st.markdown("""
     }
 
     /* LLM Output Headers (Personas) */
-    .highlight-card h1, .highlight-card h2, .highlight-card h3 {
+    div[data-testid="stVerticalBlockBorderWrapper"] h1, div[data-testid="stVerticalBlockBorderWrapper"] h2, div[data-testid="stVerticalBlockBorderWrapper"] h3 {
         font-size: 18px !important;
         color: #58a6ff !important;
         margin-top: 1.2rem !important;
@@ -130,7 +128,7 @@ st.markdown("""
     }
     
     /* LLM Output Subheaders */
-    .highlight-card h4, .highlight-card h5, .highlight-card h6 {
+    div[data-testid="stVerticalBlockBorderWrapper"] h4, div[data-testid="stVerticalBlockBorderWrapper"] h5, div[data-testid="stVerticalBlockBorderWrapper"] h6 {
         font-size: 15px !important;
         color: #e6edf3 !important;
         margin-top: 0.8rem !important;
@@ -138,7 +136,7 @@ st.markdown("""
     }
     
     /* Document Sentences */
-    .highlight-card p, .highlight-card li {
+    div[data-testid="stVerticalBlockBorderWrapper"] p, div[data-testid="stVerticalBlockBorderWrapper"] li {
         font-size: 13px !important;
         line-height: 1.6 !important;
         color: #c9d1d9 !important;
@@ -160,34 +158,30 @@ if "result" in st.session_state:
     st.markdown("---")
     
     # Summary Section
-    with st.container():
-        st.markdown('<div class="highlight-card">', unsafe_allow_html=True)
+    with st.container(border=True):
         header_text = "🏛️ Council Debate"
         st.markdown(f'<h2 class="council-title">{header_text}</h2>', unsafe_allow_html=True)
-        st.markdown(result.get("summary", ""), unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+        st.markdown(result.get("summary", ""))
 
     # Key Insights & Sources
     col1, col2 = st.columns([1, 1])
     
     with col1:
-        st.markdown('<div class="highlight-card">', unsafe_allow_html=True)
-        st.markdown('<h3>🔍 Why These Sources?</h3>', unsafe_allow_html=True)
-        yt = result.get("why_these_sources", []) or []
-        for b in yt:
-            st.markdown(f"• {b}")
-        st.markdown('</div>', unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown('<h3>🔍 Why These Sources?</h3>', unsafe_allow_html=True)
+            yt = result.get("why_these_sources", []) or []
+            for b in yt:
+                st.markdown(f"• {b}")
 
     with col2:
-        st.markdown('<div class="highlight-card">', unsafe_allow_html=True)
-        st.markdown('<h3>📚 Top Sources</h3>', unsafe_allow_html=True)
-        srcs = result.get("sources", []) or []
-        if not srcs:
-            st.info("No sources returned.")
-        else:
-            for i, s in enumerate(srcs, start=1):
-                st.markdown(f"{i}. [{s}]({s})")
-        st.markdown('</div>', unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown('<h3>📚 Top Sources</h3>', unsafe_allow_html=True)
+            srcs = result.get("sources", []) or []
+            if not srcs:
+                st.info("No sources returned.")
+            else:
+                for i, s in enumerate(srcs, start=1):
+                    st.markdown(f"{i}. [{s}]({s})")
 
     fn = result.get("freshness_notes", "") or ""
     if fn:
