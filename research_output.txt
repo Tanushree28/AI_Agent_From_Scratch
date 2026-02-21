@@ -3,3 +3,8 @@ Timestamp: 2025-09-19 13:28:31
 
 As of October 2023, Nepal is facing significant unrest. Protests erupted following a controversial government action, resulting in violence that led to casualties among protestors and police. Reports indicate that several protestors and police officers have died amid ongoing demonstrations. The situation escalated with the closure of the airport in Kathmandu, causing major disruptions for travelers, as many were left stranded. The Nepali Army intervened, and there were incidents of property destruction, including an attack on media outlets like the Kantipur media house.
 
+--- Research Output --- 
+Timestamp: 2026-02-20 17:13:29
+
+Quantum computing is a rapidly-emerging technology that harnesses the laws of quantum mechanics to solve problems too complex for classical computers. While there are many challenges to overcome, the potential benefits of quantum computing make it an exciting area of research and development.
+

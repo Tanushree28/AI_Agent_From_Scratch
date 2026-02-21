@@ -1,4 +1,4 @@
-# app/agent.py
+  # app/agent.py
 import os
 import json
 import re
@@ -40,7 +40,8 @@ class ResearchResponse(BaseModel):
 
 SYSTEM_PROMPT = """You are a careful research assistant. You can use tools to search, fetch a URL, and save JSON/TXT.
 
-You MUST return ONLY valid JSON (no markdown, no extra text) that matches this schema:
+You MUST return your final answer as a JSON block wrapped in ```json ... ``` that matches this schema:
+```json
 {
   "topic": "...",
   "style": "explainer|news|pros & cons|timeline",
@@ -50,6 +51,7 @@ You MUST return ONLY valid JSON (no markdown, no extra text) that matches this s
   "why_these_sources": ["...", "..."],
   "freshness_notes": "..."
 }
+```
 
 Rules:
 - Include at least 3 source URLs in "sources" (deduplicated, working links).
@@ -58,30 +60,61 @@ Rules:
 - Keep "summary" concise but factual and cite sources inline by [#] indices when natural.
 - Respect "style": explainer, news, pros & cons, timeline.
 - If query looks medical/financial/legal advice, respond conservatively (safe mode).
-- Output JSON only. No markdown. No commentary.
+- Output the markdown ```json block ONLY. No extra commentary.
+"""
+
+COUNCIL_PROMPT = """You are "The Council of Experts", a multi-perspective research agent. You represent 3 distinct personas: The Visionary (optimistic, future-focused), The Skeptic (critical, risk-focused), and The Analyst (data-driven, factual).
+You can use tools to search, fetch a URL, and save JSON/TXT.
+
+IMPORTANT INSTRUCTION: 
+1. You MUST ALWAYS use the Search tool FIRST to research the topic. Do not answer from your internal knowledge.
+2. Only after you have gathered enough context from the tools, you MUST return your final answer as a JSON block wrapped in ```json ... ``` that matches this schema exactly:
+
+```json
+{
+  "topic": "...",
+  "style": "council_debate",
+  "visionary": "[Visionary's 1-paragraph take]",
+  "skeptic": "[Skeptic's 1-paragraph take]",
+  "analyst": "[Analyst's 1-paragraph take]",
+  "verdict": "[Final synthesized verdict]",
+  "sources": ["https://...", "https://...", "https://..."],
+  "tools_used": ["Search", "Wikipedia", ...],
+  "why_these_sources": ["...", "..."],
+  "freshness_notes": "..."
+}
+```
+
+Rules:
+- Give a distinct perspective for "visionary", "skeptic", and "analyst". Provide a final synthesis under "verdict". Include inline citations like [#] where appropriate in the text.
+- Include at least 3 source URLs in "sources" (deduplicated, working links).
+- Add 2-3 bullets in "why_these_sources" explaining selection (authority, recency, diversity).
+- In "freshness_notes", indicate which sources are <30 days old and which look older (best-effort).
+- Output the markdown ```json block ONLY. No extra commentary.
 """
 
 tools = [search_tools, wiki_tool, savejson_tool, loadurl_tool, save_tools]
 
 # ✅ HF endpoint + chat wrapper (required by your installed versions)
 hf_llm = HuggingFaceEndpoint(
-    repo_id="meta-llama/Llama-3.1-8B-Instruct",
-    provider="sambanova",  # change to "scaleway" or "ovhcloud" if sambanova fails
+    repo_id="HuggingFaceH4/zephyr-7b-beta",
     task="text-generation",
     huggingfacehub_api_token=HF_TOKEN,
-    max_new_tokens=700,
+    max_new_tokens=1000, # Increased for the longer council output
     temperature=0.2,
     do_sample=False,
 )
 
 llm2 = ChatHuggingFace(llm=hf_llm)
 
-# ✅ IMPORTANT: No ToolStrategy / no forced tool_choice
-agent = create_agent(
-    model=llm2,
-    tools=tools,
-    system_prompt=SYSTEM_PROMPT,
-)
+# Make a factory function instead of a global agent variable
+def get_agent(mode="standard"):
+    prompt = COUNCIL_PROMPT if mode == "council" else SYSTEM_PROMPT
+    return create_agent(
+        model=llm2,
+        tools=tools,
+        system_prompt=prompt,
+    )
 
 
 # -----------------------
@@ -256,7 +289,24 @@ def _ensure_schema(
     data.setdefault("sources", [])
     data.setdefault("why_these_sources", [])
     data.setdefault("freshness_notes", "")
-    data.setdefault("tools_used", used_tools)
+    
+    current_tools = data.get("tools_used", [])
+    if not isinstance(current_tools, list):
+        current_tools = []
+    
+    merged_tools = list(set(current_tools + used_tools))
+    if not merged_tools:
+        merged_tools = ["Internal Knowledge (No tools called)"]
+    data["tools_used"] = merged_tools
+    
+    # Assembly for Council Mode
+    if not data.get("summary"):
+        v = data.get("visionary")
+        s = data.get("skeptic")
+        a = data.get("analyst")
+        ver = data.get("verdict")
+        if v and s and a and ver:
+            data["summary"] = f"### 👁️ The Visionary's Take\n{v}\n\n### 🕵️‍♂️ The Skeptic's Take\n{s}\n\n### 📊 The Analyst's Take\n{a}\n\n### ⚖️ The Final Verdict\n{ver}"
 
     # normalize types
     if not isinstance(data["sources"], list):
@@ -292,8 +342,12 @@ def _ensure_schema(
     return data
 
 
-def run_research(query: str) -> dict:
-    result = agent.invoke({"messages": [{"role": "user", "content": query}]})
+def run_research(query: str, mode: str = "standard", callbacks=None) -> dict:
+    if callbacks is None:
+        callbacks = []
+    
+    agent = get_agent(mode)
+    result = agent.invoke({"messages": [{"role": "user", "content": query}]}, config={"callbacks": callbacks})
 
     messages = result.get("messages", []) or []
     used_tools = _extract_tool_names(messages)
@@ -317,3 +371,42 @@ def run_research(query: str) -> dict:
     data["_raw_model_output"] = raw_text
 
     return data
+
+def generate_social_post(research_data: dict, platform: str = "linkedin") -> str:
+    """
+    Generate a social media post from research data.
+    """
+    from langchain_core.messages import HumanMessage
+
+    topic = research_data.get("topic", "Research Topic")
+    summary = research_data.get("summary", "")
+    sources = research_data.get("sources", [])
+    
+    # Just grab first 2 sources for brevity in prompt
+    src_str = ", ".join(sources[:2])
+
+    instruction = (
+        "Write a professional LinkedIn post" if platform == "linkedin" 
+        else "Write a Twitter thread (max 280 chars per tweet)"
+    )
+
+    prompt = f"""
+    You are a professional content creator.
+    {instruction} about the following research summary.
+    
+    Topic: {topic}
+    Summary: {summary}
+    Top Sources: {src_str}
+    
+    Rules:
+    - Use engaging hook.
+    - Use appropriate hashtags.
+    - Keep it concise and impactful.
+    - Do not hallucinates facts not in summary.
+    """
+    
+    try:
+        res = llm2.invoke([HumanMessage(content=prompt)])
+        return _content_to_text(res.content)
+    except Exception as e:
+        return f"Error generating content: {e}"
