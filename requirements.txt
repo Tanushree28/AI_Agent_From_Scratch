@@ -1,15 +1,11 @@
 langchain
-wikipedia
 langchain-community
-langchain-openai
+langchain-huggingface
 python-dotenv
 pydantic
-ddgs
 duckduckgo-search
 wikipedia
 requests
 beautifulsoup4
 streamlit
-langchain-anthropic
-langchain-google-genai
-langchain-huggingfacefpdf
+fpdf
