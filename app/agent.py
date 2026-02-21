@@ -102,7 +102,7 @@ hf_llm = HuggingFaceEndpoint(
     repo_id="HuggingFaceH4/zephyr-7b-beta",
     task="text-generation",
     huggingfacehub_api_token=HF_TOKEN,
-    max_new_tokens=1000, # Increased for the longer council output
+    max_new_tokens=2500, # Hugely increased to prevent JSON truncation
     temperature=0.2,
     do_sample=False,
 )
@@ -336,18 +336,26 @@ def _ensure_schema(
         if fallback:
             data["summary"] = fallback
         else:
-            # Absolute last fallback: output raw text, even if JSON
+            # Absolute last fallback: output raw text cleanly via regex extraction
             if raw_text:
-                if raw_text.strip().startswith("{"):
-                    # Avoid dumping raw JSON array if possible, try to extract keys
-                    try:
-                        parsed_raw = json.loads(raw_text)
-                        values = [str(v) for k, v in parsed_raw.items() if k not in ["topic", "style", "sources", "why_these_sources", "tools_used"]]
-                        data["summary"] = "\n\n".join(values)
-                    except:
-                        data["summary"] = raw_text.strip()[:2000]
-                else:
-                    data["summary"] = raw_text.strip()[:2000]
+                parts = []
+                v_match = re.search(r'"[Vv]isionary"\s*:\s*"(.*?)"', raw_text, re.DOTALL)
+                s_match = re.search(r'"[Ss]keptic"\s*:\s*"(.*?)"', raw_text, re.DOTALL)
+                a_match = re.search(r'"[Aa]nalyst"\s*:\s*"(.*?)"', raw_text, re.DOTALL)
+                ver_match = re.search(r'"[Vv]erdict"\s*:\s*"(.*?)"', raw_text, re.DOTALL)
+                
+                if v_match: parts.append(f"### 👁️ The Visionary's Take\n{v_match.group(1).strip()}")
+                if s_match: parts.append(f"### 🕵️‍♂️ The Skeptic's Take\n{s_match.group(1).strip()}")
+                if a_match: parts.append(f"### 📊 The Analyst's Take\n{a_match.group(1).strip()}")
+                if ver_match: parts.append(f"### ⚖️ The Final Verdict\n{ver_match.group(1).strip()}")
+                
+                if parts:
+                    data["summary"] = "\n\n".join(parts)
+                else:    
+                    # Give up and just show the raw text without brackets
+                    clean_text = re.sub(r'^[{}]+|[{}]+$', '', raw_text.strip())
+                    clean_text = re.sub(r'"(?:topic|style|sources|why_these_sources|safe|tools_used)"\s*:[^,]+,', '', clean_text)
+                    data["summary"] = clean_text.strip()[:2000]
 
     # de-dupe sources
     seen = set()
