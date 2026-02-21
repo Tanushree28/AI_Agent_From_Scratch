@@ -25,7 +25,6 @@ def set_preset(val: str):
 
 query = st.text_input(
     "What can I help you research?",
-    value=st.session_state.query_input,
     key="query_text",
     placeholder="e.g., impact of CRISPR in agriculture",
 )

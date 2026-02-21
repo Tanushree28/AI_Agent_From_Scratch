@@ -87,6 +87,8 @@ IMPORTANT INSTRUCTION:
 
 Rules:
 - Give a distinct perspective for "visionary", "skeptic", and "analyst". Provide a final synthesis under "verdict". Include inline citations like [#] where appropriate in the text.
+- The user's query will be prefixed with [style=X; safe=Y]. You MUST format your persona's analysis to match the requested style (e.g. explainer, news, pros & cons, timeline).
+- If "safe=true", respond conservatively regarding medical/financial/legal topics.
 - Include at least 3 source URLs in "sources" (deduplicated, working links).
 - Add 2-3 bullets in "why_these_sources" explaining selection (authority, recency, diversity).
 - In "freshness_notes", indicate which sources are <30 days old and which look older (best-effort).
