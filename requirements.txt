@@ -12,4 +12,4 @@ beautifulsoup4
 streamlit
 langchain-anthropic
 langchain-google-genai
-langchain-huggingface
+langchain-huggingfacefpdf
